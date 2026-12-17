@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Web Serial UPDI Programmer v0.0.1</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 760px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #121212;
+      color: #e0e0e0;
+    }
+    h2 { margin-top: 0; color: #ffffff; }
+    .version-tag {
+      font-size: 13px;
+      font-weight: 600;
+      background: #252526;
+      color: #38bdf8;
+      border: 1px solid #334155;
+      padding: 3px 8px;
+      border-radius: 5px;
+      vertical-align: middle;
+    }
+    .card {
+      background: #1e1e1e;
+      padding: 1.5rem;
+      border-radius: 8px;
+      border: 1px solid #333;
+      margin-bottom: 1rem;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button {
+      background: #0078d4;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      transition: background 0.15s;
+    }
+    button:disabled {
+      background: #3a3a3a;
+      color: #888;
+      cursor: not-allowed;
+    }
+    button:hover:not(:disabled) {
+      background: #1084d9;
+    }
+    button.secondary {
+      background: #2d2d2d;
+      border: 1px solid #444;
+    }
+    button.secondary:hover:not(:disabled) {
+      background: #383838;
+    }
+    select, input[type="file"] {
+      background: #252526;
+      color: #e0e0e0;
+      border: 1px solid #444;
+      padding: 8px 10px;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+    input[type="file"] {
+      width: 100%;
+      margin: 10px 0 14px 0;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      color: #bbb;
+      margin-bottom: 6px;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: bold;
+      background: #333;
+      color: #aaa;
+      margin-left: auto;
+    }
+    .status-badge.connected {
+      background: #133921;
+      color: #4ade80;
+      border: 1px solid #22c55e;
+    }
+    #wiringHelp {
+      background: #2b1d0e;
+      border: 1px solid #f59e0b;
+      padding: 1rem 1.2rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+    }
+    #wiringHelp strong { color: #fbbf24; font-size: 14px; }
+    #wiringHelp p { margin: 6px 0 0 0; font-size: 13.5px; line-height: 1.5; color: #fde68a; }
+    #wiringHelp code { background: #1a1209; padding: 2px 5px; border-radius: 4px; color: #fef08a; }
+    #browserWarning {
+      display: none;
+      background: #3b1219;
+      border: 1px solid #ef4444;
+      padding: 1.2rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      color: #fecaca;
+    }
+    #browserWarning strong { color: #f87171; font-size: 15px; }
+    #browserWarning p { margin: 8px 0 0 0; font-size: 14px; line-height: 1.45; }
+    #browserWarning code { background: #260b10; padding: 2px 5px; border-radius: 4px; color: #fca5a5; }
+    #log {
+      background: #0a0a0a;
+      color: #00ff66;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      padding: 1rem;
+      height: 260px;
+      overflow-y: auto;
+      border-radius: 6px;
+      border: 1px solid #2a2a2a;
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: #2a2a2a;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 12px;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #0078d4;
+      transition: width 0.1s;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="row" style="margin-bottom: 1rem;">
+    <h2 style="margin: 0;">Programator SerialUPDI (Web Serial) <span id="appVersionBadge" class="version-tag">v0.0.1</span></h2>
+    <span id="statusBadge" class="status-badge">Rozłączony</span>
+  </div>
+
+  <!-- Baner błędu dla przeglądarek bez Web Serial -->
+  <div id="browserWarning" role="alert">
+    <strong>⛔ Twoja przeglądarka nie obsługuje Web Serial</strong>
+    <p id="browserWarningText"></p>
+  </div>
+
+  <!-- Podpowiedź połączenia sprzętowego -->
+  <div id="wiringHelp">
+    <strong>🔌 Schemat podłączenia SerialUPDI (USB–UART)</strong>
+    <p>
+      <code>TX</code> → rezystor <code>1 kΩ – 4.7 kΩ</code> → <code>RX</code> &nbsp;|&nbsp;
+      <code>RX</code> → pin <code>UPDI</code> układu &nbsp;|&nbsp;
+      <code>GND</code> → <code>GND</code> &nbsp;|&nbsp;
+      Zasilanie: zgodne z poziomem logiki UART (3.3 V lub 5 V).
+    </p>
+  </div>
+
+  <!-- Krok 1: Połączenie i MCU -->
+  <div class="card">
+    <div class="row">
+      <button id="btnConnect">1. Połącz z portem COM</button>
+      <button id="btnDisconnect" class="secondary" disabled>Rozłącz</button>
+      <select id="baudSelect" title="Prędkość transmisji UPDI">
+        <option value="57600">57600 baud</option>
+        <option value="115200" selected>115200 baud</option>
+        <option value="230400">230400 baud</option>
+      </select>
+      <button id="btnSig" class="secondary" disabled>Odczytaj SIB / Sygnaturę</button>
+    </div>
+    <div class="row" style="margin-top: 10px;">
+      <select id="mcuSelect" title="Wybierz mikrokontroler UPDI" style="width: 100%;">
+        <option value="64"  data-sig="1E 92 23" data-nvm="v0" data-flash-addr="0x8000" data-flash-size="4096"  data-eep-addr="0x1400" data-eep-page="32" data-eep-size="128">ATtiny412 (Flash: 4KB/64B, EEP: 128B, NVM v0)</option>
+        <option value="64"  data-sig="1E 93 22" data-nvm="v0" data-flash-addr="0x8000" data-flash-size="8192"  data-eep-addr="0x1400" data-eep-page="32" data-eep-size="128">ATtiny814 / 816 / 817 (Flash: 8KB/64B, EEP: 128B, NVM v0)</option>
+        <option value="64"  data-sig="1E 94 22" data-nvm="v0" data-flash-addr="0x8000" data-flash-size="16384" data-eep-addr="0x1400" data-eep-page="32" data-eep-size="256">ATtiny1614 (Flash: 16KB/64B, EEP: 256B, NVM v0)</option>
+        <option value="128" data-sig="1E 95 21" data-nvm="v0" data-flash-addr="0x8000" data-flash-size="32768" data-eep-addr="0x1400" data-eep-page="64" data-eep-size="256">ATtiny3216 / 3226 (Flash: 32KB/128B, EEP: 256B, NVM v0)</option>
+        <option value="128" data-sig="1E 96 51" data-nvm="v0" data-flash-addr="0x4000" data-flash-size="49152" data-eep-addr="0x1400" data-eep-page="64" data-eep-size="256">ATmega4809 (Flash: 48KB/128B, EEP: 256B, NVM v0)</option>
+        <option value="512" data-sig="1E 97 0C" data-nvm="v2" data-flash-addr="0x800000" data-flash-size="131072" data-eep-addr="0x1400" data-eep-page="1" data-eep-size="512">AVR128DB28 / 48 / 64 (Flash: 128KB/512B, EEP: 512B, NVM v2)</option>
+        <option value="512" data-sig="1E 96 1A" data-nvm="v2" data-flash-addr="0x800000" data-flash-size="65536"  data-eep-addr="0x1400" data-eep-page="1" data-eep-size="256">AVR64DD32 (Flash: 64KB/512B, EEP: 256B, NVM v2)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Krok 2: Pamięć Flash -->
+  <div class="card">
+    <label for="hexFile">2. Pamięć <b>Flash</b> — wybierz plik wsadu (<code>.hex</code>) lub odczytaj z układu:</label>
+    <input type="file" id="hexFile" accept=".hex" disabled>
+    <div class="row">
+      <button id="btnFlash" disabled>3. Wgraj Flash (Erase + Write + Verify)</button>
+      <button id="btnReadFlash" class="secondary" disabled>Odczytaj Flash (.hex)</button>
+    </div>
+  </div>
+
+  <!-- Krok 3: Pamięć EEPROM -->
+  <div class="card">
+    <label for="eepFile">4. Pamięć <b>EEPROM</b> — wybierz plik (<code>.eep</code> / <code>.hex</code>) lub odczytaj z układu:</label>
+    <input type="file" id="eepFile" accept=".eep,.hex" disabled>
+    <div class="row">
+      <button id="btnWriteEeprom" disabled>Wgraj EEPROM (Write + Verify)</button>
+      <button id="btnReadEeprom" class="secondary" disabled>Odczytaj EEPROM (.hex)</button>
+      <button id="btnClearLog" class="secondary" style="margin-left: auto;">Wyczyść log</button>
+    </div>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+  </div>
+
+  <!-- Konsola logów -->
+  <div id="log"></div>
+
+<script>
+// Wersja aplikacji (zmiana tej wartości wymusza automatyczne przeładowanie strony)
+const APP_VERSION = '0.0.1';
+
+// Stałe protokołu UPDI
+const UPDI_SYNCH          = 0x55;
+const UPDI_ACK            = 0x40;
+const UPDI_LDS            = 0x00;
+const UPDI_STS            = 0x40;
+const UPDI_LD             = 0x20;
+const UPDI_ST             = 0x60;
+const UPDI_LDCS           = 0x80;
+const UPDI_STCS           = 0xC0;
+const UPDI_REPEAT         = 0xA0;
+const UPDI_KEY            = 0xE0;
+
+// Modyfikatory rozmiaru adresu/danych
+const UPDI_ADDR_16        = 0x04;
+const UPDI_ADDR_24        = 0x08;
+const UPDI_DATA_8         = 0x00;
+const UPDI_PTR_ADDRESS    = 0x08;
+const UPDI_PTR_INC        = 0x04;
+
+// Rejestry UPDI CS / ASI
+const UPDI_CS_STATUSA     = 0x00;
+const UPDI_CS_STATUSB     = 0x01;
+const UPDI_CS_CTRLA       = 0x02;
+const UPDI_CS_CTRLB       = 0x03;
+const UPDI_ASI_KEY_STATUS = 0x07;
+const UPDI_ASI_RESET_REQ  = 0x08;
+const UPDI_ASI_SYS_CTRLA  = 0x0A;
+const UPDI_ASI_SYS_STATUS = 0x0B;
+
+// Klucze 8-bajtowe (LSB first)
+const KEY_NVMPROG  = [0x20, 0x67, 0x6F, 0x72, 0x50, 0x4D, 0x56, 0x4E]; // "NVMProg "
+const KEY_NVMErase = [0x65, 0x73, 0x61, 0x72, 0x45, 0x4D, 0x56, 0x4E]; // "NVMErase"
+
+// Rejestry NVMCTRL & SIGROW
+const NVMCTRL_BASE  = 0x1000;
+const NVMCTRL_CTRLA = 0x1000;
+const NVMCTRL_STAT  = 0x1002;
+const SIGROW_BASE   = 0x1100;
+
+// Znane sygnatury układów UPDI
+const KNOWN_SIGNATURES = {
+  '1E 92 23': 'ATtiny412',
+  '1E 93 22': 'ATtiny814 / 816 / 817',
+  '1E 94 22': 'ATtiny1614',
+  '1E 95 21': 'ATtiny3216 / 3226',
+  '1E 96 51': 'ATmega4809',
+  '1E 97 0C': 'AVR128DB28 / 48 / 64',
+  '1E 96 1A': 'AVR64DD32'
+};
+
+// Stan portu szeregowego
+let port = null;
+let reader = null;
+let writer = null;
+let rxBuffer = [];
+let rawHexText = null;
+let rawEepText = null;
+
+// Elementy UI
+const logEl = document.getElementById('log');
+const btnConnect = document.getElementById('btnConnect');
+const btnDisconnect = document.getElementById('btnDisconnect');
+const baudSelect = document.getElementById('baudSelect');
+const btnSig = document.getElementById('btnSig');
+const mcuSelect = document.getElementById('mcuSelect');
+const hexInput = document.getElementById('hexFile');
+const btnFlash = document.getElementById('btnFlash');
+const btnReadFlash = document.getElementById('btnReadFlash');
+const eepInput = document.getElementById('eepFile');
+const btnWriteEeprom = document.getElementById('btnWriteEeprom');
+const btnReadEeprom = document.getElementById('btnReadEeprom');
+const btnClearLog = document.getElementById('btnClearLog');
+const statusBadge = document.getElementById('statusBadge');
+const progressWrap = document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+const browserWarning = document.getElementById('browserWarning');
+const browserWarningText = document.getElementById('browserWarningText');
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function log(msg) {
+  const time = new Date().toLocaleTimeString();
+  logEl.textContent += `[${time}] ${msg}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+// Mechanizm kontroli wersji i automatycznego przeładowania po aktualizacji pliku
+function initVersionManager() {
+  document.getElementById('appVersionBadge').textContent = `v${APP_VERSION}`;
+  const storedVersion = localStorage.getItem('updi_webserial_version');
+
+  if (storedVersion && storedVersion !== APP_VERSION) {
+    localStorage.setItem('updi_webserial_version', APP_VERSION);
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', APP_VERSION);
+    window.location.replace(url.toString());
+    return false;
+  }
+
+  localStorage.setItem('updi_webserial_version', APP_VERSION);
+
+  if (window.location.protocol.startsWith('http')) {
+    setInterval(async () => {
+      try {
+        const res = await fetch(window.location.pathname + '?_=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const html = await res.text();
+        const match = html.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+        if (match && match[1] && match[1] !== APP_VERSION) {
+          log(`Wykryto nową wersję aplikacji (v${match[1]}). Przeładowywanie...`);
+          localStorage.setItem('updi_webserial_version', match[1]);
+          setTimeout(() => {
+            const url = new URL(window.location.href);
+            url.searchParams.set('v', match[1]);
+            window.location.replace(url.toString());
+          }, 800);
+        }
+      } catch (_) {}
+    }, 30000);
+  }
+
+  return true;
+}
+
+btnClearLog.addEventListener('click', () => {
+  logEl.textContent = '';
+});
+
+function setProgress(percent) {
+  progressWrap.style.display = 'block';
+  progressBar.style.width = `${Math.min(100, Math.max(0, percent))}%`;
+}
+
+function setConnectedState(connected) {
+  if (connected) {
+    statusBadge.textContent = 'Połączono';
+    statusBadge.classList.add('connected');
+    btnConnect.disabled = true;
+    btnDisconnect.disabled = false;
+    baudSelect.disabled = true;
+    btnSig.disabled = false;
+    hexInput.disabled = false;
+    btnReadFlash.disabled = false;
+    eepInput.disabled = false;
+    btnReadEeprom.disabled = false;
+    if (rawHexText) btnFlash.disabled = false;
+    if (rawEepText) btnWriteEeprom.disabled = false;
+  } else {
+    statusBadge.textContent = 'Rozłączony';
+    statusBadge.classList.remove('connected');
+    btnConnect.disabled = false;
+    btnDisconnect.disabled = true;
+    baudSelect.disabled = false;
+    btnSig.disabled = true;
+    hexInput.disabled = true;
+    btnFlash.disabled = true;
+    btnReadFlash.disabled = true;
+    eepInput.disabled = true;
+    btnWriteEeprom.disabled = true;
+    btnReadEeprom.disabled = true;
+  }
+}
+
+function setBusyState(busy) {
+  const isConnected = !!port && !!writer && !!reader;
+  btnDisconnect.disabled = busy || !isConnected;
+  btnSig.disabled = busy || !isConnected;
+  btnFlash.disabled = busy || !isConnected || !rawHexText;
+  btnReadFlash.disabled = busy || !isConnected;
+  btnWriteEeprom.disabled = busy || !isConnected || !rawEepText;
+  btnReadEeprom.disabled = busy || !isConnected;
+}
+
+// ---------- Warstwa transportowa Web Serial (Half-Duplex echo) ----------
+
+async function readExact(count, timeoutMs = 600) {
+  const deadline = Date.now() + timeoutMs;
+  while (rxBuffer.length < count) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      throw new Error(`Timeout odczytu UPDI (oczekiwano ${count} B, odebrano ${rxBuffer.length} B).`);
+    }
+    let timer;
+    const result = await Promise.race([
+      reader.read(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('TIMEOUT')), remaining);
+      })
+    ]).finally(() => clearTimeout(timer));
+
+    if (result.done) throw new Error('Port szeregowy został zamknięty.');
+    if (result.value) {
+      for (const b of result.value) rxBuffer.push(b);
+    }
+  }
+  return rxBuffer.splice(0, count);
+}
+
+async function flushRx(waitMs = 30) {
+  const deadline = Date.now() + waitMs;
+  while (Date.now() < deadline) {
+    let timer;
+    try {
+      const result = await Promise.race([
+        reader.read(),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve({ timeout: true }), 10);
+        })
+      ]).finally(() => clearTimeout(timer));
+      if (result.timeout || result.done) break;
+    } catch (_) {
+      break;
+    }
+  }
+  rxBuffer = [];
+}
+
+async function sendBytes(bytes) {
+  const data = new Uint8Array(bytes);
+  await writer.write(data);
+  // Half-duplex: odrzucamy własne echo (TX zwarte rezystorem z RX)
+  await readExact(data.length, 600);
+}
+
+async function sendBreak(baudRate) {
+  // Podwójny BREAK przez przełączenie na 300 baud i wysłanie 0x00
+  if (reader) { await reader.cancel().catch(() => {}); reader.releaseLock(); reader = null; }
+  if (writer) { writer.releaseLock(); writer = null; }
+  await port.close();
+
+  await port.open({ baudRate: 300, dataBits: 8, parity: 'even', stopBits: 2 });
+  writer = port.writable.getWriter();
+  reader = port.readable.getReader();
+  await writer.write(new Uint8Array([0x00]));
+  await sleep(25);
+  await reader.cancel().catch(() => {});
+  reader.releaseLock(); reader = null;
+  writer.releaseLock(); writer = null;
+  await port.close();
+
+  await port.open({ baudRate, dataBits: 8, parity: 'even', stopBits: 2 });
+  writer = port.writable.getWriter();
+  reader = port.readable.getReader();
+  rxBuffer = [];
+  await flushRx(40);
+}
+
+// ---------- Komendy niskopoziomowe UPDI ----------
+
+async function updiLdcs(reg) {
+  await sendBytes([UPDI_SYNCH, UPDI_LDCS | (reg & 0x0F)]);
+  const [val] = await readExact(1);
+  return val;
+}
+
+async function updiStcs(reg, val) {
+  await sendBytes([UPDI_SYNCH, UPDI_STCS | (reg & 0x0F), val & 0xFF]);
+}
+
+async function updiKey(keyBytes) {
+  await sendBytes([UPDI_SYNCH, UPDI_KEY, ...keyBytes]);
+}
+
+async function updiReadSib() {
+  // KEY z flagą SIB (bit 2) i rozmiarem 16 B (0x01)
+  await sendBytes([UPDI_SYNCH, UPDI_KEY | 0x04 | 0x01]);
+  const bytes = await readExact(16, 800);
+  return new TextDecoder().decode(new Uint8Array(bytes)).replace(/\0/g, '').trim();
+}
+
+async function updiReset(apply) {
+  await updiStcs(UPDI_ASI_RESET_REQ, apply ? 0x59 : 0x00);
+}
+
+function encodeAddrBytes(addr, is24Bit) {
+  if (is24Bit) {
+    return [addr & 0xFF, (addr >> 8) & 0xFF, (addr >> 16) & 0xFF];
+  }
+  return [addr & 0xFF, (addr >> 8) & 0xFF];
+}
+
+async function updiLdsByte(addr, is24Bit = false) {
+  const mode = is24Bit ? UPDI_ADDR_24 : UPDI_ADDR_16;
+  await sendBytes([UPDI_SYNCH, UPDI_LDS | mode | UPDI_DATA_8, ...encodeAddrBytes(addr, is24Bit)]);
+  const [val] = await readExact(1);
+  return val;
+}
+
+async function updiStsByte(addr, val, is24Bit = false) {
+  const mode = is24Bit ? UPDI_ADDR_24 : UPDI_ADDR_16;
+  await sendBytes([UPDI_SYNCH, UPDI_STS | mode | UPDI_DATA_8, ...encodeAddrBytes(addr, is24Bit)]);
+  const [ack] = await readExact(1);
+  if (ack !== UPDI_ACK) throw new Error(`Brak ACK po STS (otrzymano 0x${ack.toString(16)})`);
+  await sendBytes([val & 0xFF]);
+  const [ack2] = await readExact(1);
+  if (ack2 !== UPDI_ACK) throw new Error(`Brak ACK po danych STS (otrzymano 0x${ack2.toString(16)})`);
+}
+
+async function updiSetPtr(addr, is24Bit = false) {
+  const mode = is24Bit ? UPDI_ADDR_24 : UPDI_ADDR_16;
+  await sendBytes([UPDI_SYNCH, UPDI_ST | UPDI_PTR_ADDRESS | mode, ...encodeAddrBytes(addr, is24Bit)]);
+  const [ack] = await readExact(1);
+  if (ack !== UPDI_ACK) throw new Error(`Brak ACK po ustawieniu wskaźnika PTR (0x${ack.toString(16)})`);
+}
+
+async function updiReadBlock(addr, length, is24Bit = false) {
+  await updiSetPtr(addr, is24Bit);
+  const result = new Uint8Array(length);
+  let offset = 0;
+  while (offset < length) {
+    const chunk = Math.min(64, length - offset);
+    if (chunk > 1) {
+      await sendBytes([UPDI_SYNCH, UPDI_REPEAT, chunk - 1, UPDI_LD | UPDI_PTR_INC | UPDI_DATA_8]);
+    } else {
+      await sendBytes([UPDI_SYNCH, UPDI_LD | UPDI_PTR_INC | UPDI_DATA_8]);
+    }
+    const data = await readExact(chunk, 1000);
+    result.set(data, offset);
+    offset += chunk;
+  }
+  return result;
+}
+
+async function updiWriteBlock(addr, dataBytes, is24Bit = false) {
+  await updiSetPtr(addr, is24Bit);
+  let offset = 0;
+  while (offset < dataBytes.length) {
+    const chunk = Math.min(64, dataBytes.length - offset);
+    await sendBytes([UPDI_SYNCH, UPDI_REPEAT, chunk - 1, UPDI_ST | UPDI_PTR_INC | UPDI_DATA_8]);
+    for (let i = 0; i < chunk; i++) {
+      await sendBytes([dataBytes[offset + i]]);
+      const [ack] = await readExact(1, 800);
+      if (ack !== UPDI_ACK) {
+        throw new Error(`Brak ACK podczas zapisu bloku pod offsetem ${offset + i} (0x${ack.toString(16)})`);
+      }
+    }
+    offset += chunk;
+  }
+}
+
+async function updiInitLink() {
+  const baud = parseInt(baudSelect.value, 10);
+  await sendBreak(baud);
+  await updiStcs(UPDI_CS_CTRLB, 0x08); // CCDETDIS
+  await updiStcs(UPDI_CS_CTRLA, 0x06); // IBDLY + guard time
+  const statusA = await updiLdcs(UPDI_CS_STATUSA);
+  if ((statusA & 0xF0) === 0) {
+    throw new Error(`Brak odpowiedzi od interfejsu UPDI (STATUSA = 0x${statusA.toString(16)}). Sprawdź rezystor TX-RX i połączenie z pinem UPDI.`);
+  }
+}
+
+async function enterProgMode() {
+  await updiInitLink();
+  await updiKey(KEY_NVMPROG);
+  await updiReset(true);
+  await sleep(10);
+  await updiReset(false);
+
+  for (let i = 0; i < 40; i++) {
+    const sysStatus = await updiLdcs(UPDI_ASI_SYS_STATUS);
+    if (sysStatus & 0x08) { // NVMPROG
+      return;
+    }
+    await sleep(15);
+  }
+  throw new Error('Nie udało się wejść w tryb programowania NVM (flaga NVMPROG nie została ustawiona).');
+}
+
+async function leaveProgMode() {
+  await updiReset(true);
+  await sleep(10);
+  await updiReset(false);
+  await updiStcs(UPDI_CS_CTRLB, 0x04); // UPDIDIS (zwolnienie linii)
+}
+
+async function waitNvmReady(nvmVer) {
+  const is24Bit = false;
+  for (let i = 0; i < 100; i++) {
+    const status = await updiLdsByte(NVMCTRL_STAT, is24Bit);
+    if ((status & 0x03) === 0) return;
+    await sleep(10);
+  }
+  throw new Error('Timeout oczekiwania na zakończenie operacji NVMCTRL.');
+}
+
+async function nvmChipErase() {
+  await updiInitLink();
+  await updiKey(KEY_NVMErase);
+  await updiReset(true);
+  await sleep(10);
+  await updiReset(false);
+  for (let i = 0; i < 60; i++) {
+    const sysStatus = await updiLdcs(UPDI_ASI_SYS_STATUS);
+    if ((sysStatus & 0x01) === 0) break; // LOCKSTATUS cleared
+    await sleep(20);
+  }
+  await sleep(50);
+  await enterProgMode();
+}
+
+// ---------- Parser / Generator Intel HEX ----------
+
+function parseIntelHex(text, pageSize) {
+  const lines = text.split(/\r?\n/);
+  const memory = new Map();
+  let maxAddr = 0;
+  let extAddr = 0;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith(':')) continue;
+
+    const byteCount = parseInt(trimmed.slice(1, 3), 16);
+    const addr = parseInt(trimmed.slice(3, 7), 16);
+    const recordType = parseInt(trimmed.slice(7, 9), 16);
+
+    if (recordType === 0x00) {
+      for (let i = 0; i < byteCount; i++) {
+        const b = parseInt(trimmed.slice(9 + i * 2, 11 + i * 2), 16);
+        const fullAddr = extAddr + addr + i;
+        memory.set(fullAddr, b);
+        if (fullAddr > maxAddr) maxAddr = fullAddr;
+      }
+    } else if (recordType === 0x02) {
+      extAddr = parseInt(trimmed.slice(9, 13), 16) << 4;
+    } else if (recordType === 0x04) {
+      extAddr = parseInt(trimmed.slice(9, 13), 16) << 16;
+    } else if (recordType === 0x01) {
+      break;
+    }
+  }
+
+  if (memory.size === 0) {
+    throw new Error('Plik HEX jest pusty lub nie zawiera poprawnych rekordów danych.');
+  }
+
+  const totalBytes = Math.ceil((maxAddr + 1) / pageSize) * pageSize;
+  const buffer = new Uint8Array(totalBytes).fill(0xFF);
+  for (const [addr, val] of memory.entries()) {
+    buffer[addr] = val;
+  }
+  return { buffer, dataBytes: memory.size };
+}
+
+function generateIntelHex(bytes) {
+  const lines = [];
+  const rowSize = 16;
+  let currentUpperAddr = -1;
+
+  for (let addr = 0; addr < bytes.length; addr += rowSize) {
+    const upperAddr = (addr >> 16) & 0xFFFF;
+    if (upperAddr !== currentUpperAddr && upperAddr > 0) {
+      currentUpperAddr = upperAddr;
+      const hi = (upperAddr >> 8) & 0xFF;
+      const lo = upperAddr & 0xFF;
+      const extSum = (0x02 + 0x00 + 0x00 + 0x04 + hi + lo) & 0xFF;
+      const extChecksum = ((~extSum + 1) & 0xFF).toString(16).padStart(2, '0').toUpperCase();
+      lines.push(
+        ':02000004' +
+        hi.toString(16).padStart(2, '0').toUpperCase() +
+        lo.toString(16).padStart(2, '0').toUpperCase() +
+        extChecksum
+      );
+    }
+
+    const chunk = bytes.slice(addr, addr + rowSize);
+    const count = chunk.length;
+    const addrHigh = (addr >> 8) & 0xFF;
+    const addrLow = addr & 0xFF;
+
+    let sum = count + addrHigh + addrLow + 0x00;
+    let dataHex = '';
+    for (const b of chunk) {
+      sum += b;
+      dataHex += b.toString(16).padStart(2, '0').toUpperCase();
+    }
+    const checksum = ((~sum + 1) & 0xFF).toString(16).padStart(2, '0').toUpperCase();
+    lines.push(
+      ':' +
+      count.toString(16).padStart(2, '0').toUpperCase() +
+      (addr & 0xFFFF).toString(16).padStart(4, '0').toUpperCase() +
+      '00' +
+      dataHex +
+      checksum
+    );
+  }
+  lines.push(':00000001FF');
+  return lines.join('\r\n') + '\r\n';
+}
+
+function downloadHexFile(hexContent, prefix) {
+  const blob = new Blob([hexContent], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${prefix}_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.hex`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ---------- Obsługa zdarzeń UI ----------
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (!initVersionManager()) return;
+
+  log(`Programator SerialUPDI v${APP_VERSION} gotowy. Kliknij „1. Połącz z portem COM”...`);
+
+  if (!('serial' in navigator)) {
+    browserWarningText.innerHTML =
+      `Ta przeglądarka nie udostępnia interfejsu <b>Web Serial</b> wymaganego do komunikacji z konwerterem <b>USB–UART (SerialUPDI)</b>. ` +
+      `Otwórz stronę w <b>Chrome, Edge, Brave, Opera lub nowym Firefoxie</b> (przez <code>https://</code> lub <code>http://localhost</code>).`;
+    browserWarning.style.display = 'block';
+    btnConnect.disabled = true;
+    statusBadge.textContent = 'Brak Web Serial';
+    log('BŁĄD: Przeglądarka nie obsługuje Web Serial API.');
+  }
+});
+
+btnConnect.addEventListener('click', async () => {
+  try {
+    port = await navigator.serial.requestPort();
+    const baudRate = parseInt(baudSelect.value, 10);
+    await port.open({ baudRate, dataBits: 8, parity: 'even', stopBits: 2 });
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    rxBuffer = [];
+    setConnectedState(true);
+    log(`Połączono z portem szeregowym (${baudRate} baud, 8E2).`);
+  } catch (err) {
+    log(`Błąd połączenia (${err.name}): ${err.message}`);
+    setConnectedState(false);
+  }
+});
+
+btnDisconnect.addEventListener('click', async () => {
+  try {
+    if (reader) { await reader.cancel().catch(() => {}); reader.releaseLock(); reader = null; }
+    if (writer) { writer.releaseLock(); writer = null; }
+    if (port) { await port.close(); port = null; }
+    log('Rozłączono port szeregowy.');
+  } catch (err) {
+    log(`Błąd rozłączania: ${err.message}`);
+  } finally {
+    setConnectedState(false);
+  }
+});
+
+// Odczyt SIB i sygnatury urządzenia
+btnSig.addEventListener('click', async () => {
+  setBusyState(true);
+  try {
+    log('Synchronizacja z UPDI...');
+    await updiInitLink();
+    const sib = await updiReadSib();
+    log(`SIB: "${sib}"`);
+
+    await enterProgMode();
+    const sigBytes = await updiReadBlock(SIGROW_BASE, 3, false);
+    await leaveProgMode();
+
+    const hexSig = Array.from(sigBytes).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+    const mcuName = KNOWN_SIGNATURES[hexSig] || 'Nieznany układ UPDI';
+    log(`Sygnatura układu: 0x${hexSig} -> ${mcuName}`);
+
+    for (let idx = 0; idx < mcuSelect.options.length; idx++) {
+      if (mcuSelect.options[idx].dataset.sig === hexSig) {
+        mcuSelect.selectedIndex = idx;
+        log(`Automatycznie wybrano profil: ${mcuSelect.options[idx].text}`);
+        break;
+      }
+    }
+  } catch (err) {
+    log(`BŁĄD ODCZYTU SYGNATURY: ${err.message}`);
+    await leaveProgMode().catch(() => {});
+  } finally {
+    setBusyState(false);
+  }
+});
+
+// Wybór pliku Flash (.hex)
+hexInput.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const pageSize = parseInt(mcuSelect.value, 10);
+    const { buffer, dataBytes } = parseIntelHex(text, pageSize);
+    rawHexText = text;
+    log(`Wczytano Flash "${file.name}" (${dataBytes} B danych, ${buffer.length / pageSize} stron po ${pageSize} B).`);
+    if (port && writer) btnFlash.disabled = false;
+  } catch (err) {
+    rawHexText = null;
+    btnFlash.disabled = true;
+    log(`BŁĄD PLIKU FLASH: ${err.message}`);
+  }
+});
+
+// Wybór pliku EEPROM (.eep / .hex)
+eepInput.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const opt = mcuSelect.options[mcuSelect.selectedIndex];
+    const eepPageSize = parseInt(opt.dataset.eepPage, 10);
+    const maxEepSize = parseInt(opt.dataset.eepSize, 10);
+    const { buffer, dataBytes } = parseIntelHex(text, eepPageSize);
+    if (buffer.length > maxEepSize) {
+      throw new Error(`Rozmiar danych EEPROM (${buffer.length} B) przekracza pojemność układu (${maxEepSize} B).`);
+    }
+    rawEepText = text;
+    log(`Wczytano EEPROM "${file.name}" (${dataBytes} B danych, ${buffer.length / eepPageSize} stron po ${eepPageSize} B).`);
+    if (port && writer) btnWriteEeprom.disabled = false;
+  } catch (err) {
+    rawEepText = null;
+    btnWriteEeprom.disabled = true;
+    log(`BŁĄD PLIKU EEPROM: ${err.message}`);
+  }
+});
+
+// Kasowanie, zapis i weryfikacja Flash
+btnFlash.addEventListener('click', async () => {
+  if (!rawHexText) return;
+  setBusyState(true);
+  setProgress(0);
+
+  try {
+    const opt = mcuSelect.options[mcuSelect.selectedIndex];
+    const pageSize = parseInt(opt.value, 10);
+    const nvmVer = opt.dataset.nvm;
+    const flashBase = parseInt(opt.dataset.flashAddr, 16);
+    const maxFlash = parseInt(opt.dataset.flashSize, 10);
+    const is24Bit = flashBase > 0xFFFF;
+
+    const { buffer: firmware } = parseIntelHex(rawHexText, pageSize);
+    if (firmware.length > maxFlash) {
+      throw new Error(`Rozmiar wsadu (${firmware.length} B) przekracza pamięć Flash układu (${maxFlash} B).`);
+    }
+    const totalPages = firmware.length / pageSize;
+
+    log('Czyszczenie pamięci układu (NVM Erase)...');
+    await nvmChipErase();
+
+    log(`Zapisywanie ${totalPages} stron pamięci Flash (NVM ${nvmVer}, strona: ${pageSize} B)...`);
+    if (nvmVer === 'v2') {
+      await updiStsByte(NVMCTRL_CTRLA, 0x01, false); // FLWR
+      await waitNvmReady(nvmVer);
+    }
+
+    for (let page = 0; page < totalPages; page++) {
+      const addr = flashBase + page * pageSize;
+      const pageData = firmware.slice(page * pageSize, (page + 1) * pageSize);
+
+      if (nvmVer === 'v0') {
+        await updiStsByte(NVMCTRL_CTRLA, 0x04, false); // PBC (Page Buffer Clear)
+        await waitNvmReady(nvmVer);
+      }
+
+      await updiWriteBlock(addr, pageData, is24Bit);
+
+      if (nvmVer === 'v0') {
+        await updiStsByte(NVMCTRL_CTRLA, 0x01, false); // WP (Write Page)
+        await waitNvmReady(nvmVer);
+      }
+      setProgress(((page + 1) / totalPages) * 50);
+    }
+
+    if (nvmVer === 'v2') {
+      await updiStsByte(NVMCTRL_CTRLA, 0x00, false); // NOCMD
+    }
+
+    log('Weryfikacja pamięci Flash...');
+    for (let page = 0; page < totalPages; page++) {
+      const addr = flashBase + page * pageSize;
+      const readData = await updiReadBlock(addr, pageSize, is24Bit);
+      for (let i = 0; i < pageSize; i++) {
+        if (readData[i] !== firmware[page * pageSize + i]) {
+          throw new Error(
+            `Błąd weryfikacji Flash pod adresem 0x${(page * pageSize + i).toString(16).toUpperCase()} ` +
+            `(oczekiwano 0x${firmware[page * pageSize + i].toString(16)}, odczytano 0x${readData[i].toString(16)})`
+          );
+        }
+      }
+      setProgress(50 + ((page + 1) / totalPages) * 50);
+    }
+
+    await leaveProgMode();
+    log('SUKCES! Programowanie i weryfikacja Flash zakończone pomyślnie.');
+  } catch (err) {
+    log(`BŁĄD FLASH: ${err.message}`);
+    await leaveProgMode().catch(() => {});
+  } finally {
+    setBusyState(false);
+  }
+});
+
+// Odczyt całej pamięci Flash do pliku .hex
+btnReadFlash.addEventListener('click', async () => {
+  setBusyState(true);
+  setProgress(0);
+
+  try {
+    const opt = mcuSelect.options[mcuSelect.selectedIndex];
+    const flashBase = parseInt(opt.dataset.flashAddr, 16);
+    const totalFlashSize = parseInt(opt.dataset.flashSize, 10);
+    const is24Bit = flashBase > 0xFFFF;
+    const chunkSize = 256;
+    const fullBuffer = new Uint8Array(totalFlashSize);
+
+    log(`Odczytywanie pamięci Flash (${totalFlashSize} B)...`);
+    await enterProgMode();
+
+    for (let offset = 0; offset < totalFlashSize; offset += chunkSize) {
+      const len = Math.min(chunkSize, totalFlashSize - offset);
+      const data = await updiReadBlock(flashBase + offset, len, is24Bit);
+      fullBuffer.set(data, offset);
+      setProgress(((offset + len) / totalFlashSize) * 100);
+    }
+
+    await leaveProgMode();
+    downloadHexFile(generateIntelHex(fullBuffer), 'updi_flash_backup');
+    log(`SUKCES! Odczytano ${totalFlashSize} B pamięci Flash i pobrano plik .hex.`);
+  } catch (err) {
+    log(`BŁĄD ODCZYTU FLASH: ${err.message}`);
+    await leaveProgMode().catch(() => {});
+  } finally {
+    setBusyState(false);
+  }
+});
+
+// Zapis i weryfikacja pamięci EEPROM
+btnWriteEeprom.addEventListener('click', async () => {
+  if (!rawEepText) return;
+  setBusyState(true);
+  setProgress(0);
+
+  try {
+    const opt = mcuSelect.options[mcuSelect.selectedIndex];
+    const nvmVer = opt.dataset.nvm;
+    const eepBase = parseInt(opt.dataset.eepAddr, 16);
+    const eepPageSize = parseInt(opt.dataset.eepPage, 10);
+    const maxEepSize = parseInt(opt.dataset.eepSize, 10);
+    const { buffer: eepromData } = parseIntelHex(rawEepText, eepPageSize);
+
+    if (eepromData.length > maxEepSize) {
+      throw new Error(`Rozmiar danych EEPROM (${eepromData.length} B) przekracza pojemność układu (${maxEepSize} B).`);
+    }
+
+    const totalPages = eepromData.length / eepPageSize;
+    log(`Zapisywanie ${totalPages} stron pamięci EEPROM (strona: ${eepPageSize} B)...`);
+    await enterProgMode();
+
+    if (nvmVer === 'v2') {
+      await updiStsByte(NVMCTRL_CTRLA, 0x10, false); // EEWR
+      await waitNvmReady(nvmVer);
+    }
+
+    for (let page = 0; page < totalPages; page++) {
+      const addr = eepBase + page * eepPageSize;
+      const pageData = eepromData.slice(page * eepPageSize, (page + 1) * eepPageSize);
+
+      if (nvmVer === 'v0') {
+        await updiStsByte(NVMCTRL_CTRLA, 0x04, false); // PBC
+        await waitNvmReady(nvmVer);
+      }
+
+      await updiWriteBlock(addr, pageData, false);
+
+      if (nvmVer === 'v0') {
+        await updiStsByte(NVMCTRL_CTRLA, 0x03, false); // ERWP
+        await waitNvmReady(nvmVer);
+      }
+      setProgress(((page + 1) / totalPages) * 50);
+    }
+
+    if (nvmVer === 'v2') {
+      await updiStsByte(NVMCTRL_CTRLA, 0x00, false); // NOCMD
+    }
+
+    log('Weryfikacja pamięci EEPROM...');
+    for (let page = 0; page < totalPages; page++) {
+      const addr = eepBase + page * eepPageSize;
+      const readData = await updiReadBlock(addr, eepPageSize, false);
+      for (let i = 0; i < eepPageSize; i++) {
+        if (readData[i] !== eepromData[page * eepPageSize + i]) {
+          throw new Error(
+            `Błąd weryfikacji EEPROM pod adresem 0x${(page * eepPageSize + i).toString(16).toUpperCase()} ` +
+            `(oczekiwano 0x${eepromData[page * eepPageSize + i].toString(16)}, odczytano 0x${readData[i].toString(16)})`
+          );
+        }
+      }
+      setProgress(50 + ((page + 1) / totalPages) * 50);
+    }
+
+    await leaveProgMode();
+    log('SUKCES! Zapis i weryfikacja pamięci EEPROM zakończone pomyślnie.');
+  } catch (err) {
+    log(`BŁĄD EEPROM: ${err.message}`);
+    await leaveProgMode().catch(() => {});
+  } finally {
+    setBusyState(false);
+  }
+});
+
+// Odczyt całej pamięci EEPROM do pliku .hex
+btnReadEeprom.addEventListener('click', async () => {
+  setBusyState(true);
+  setProgress(0);
+
+  try {
+    const opt = mcuSelect.options[mcuSelect.selectedIndex];
+    const eepBase = parseInt(opt.dataset.eepAddr, 16);
+    const totalEepSize = parseInt(opt.dataset.eepSize, 10);
+    const chunkSize = 64;
+    const fullBuffer = new Uint8Array(totalEepSize);
+
+    log(`Odczytywanie pamięci EEPROM (${totalEepSize} B)...`);
+    await enterProgMode();
+
+    for (let offset = 0; offset < totalEepSize; offset += chunkSize) {
+      const len = Math.min(chunkSize, totalEepSize - offset);
+      const data = await updiReadBlock(eepBase + offset, len, false);
+      fullBuffer.set(data, offset);
+      setProgress(((offset + len) / totalEepSize) * 100);
+    }
+
+    await leaveProgMode();
+    downloadHexFile(generateIntelHex(fullBuffer), 'updi_eeprom_backup');
+    log(`SUKCES! Odczytano ${totalEepSize} B pamięci EEPROM i pobrano plik .hex.`);
+  } catch (err) {
+    log(`BŁĄD ODCZYTU EEPROM: ${err.message}`);
+    await leaveProgMode().catch(() => {});
+  } finally {
+    setBusyState(false);
+  }
+});
+</script>
+</body>
+</html>
