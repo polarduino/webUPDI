@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Web Serial UPDI Programmer v0.0.1</title>
+  <title>webUPDI Programmer v 0.0.1</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -155,7 +155,7 @@
 <body>
 
   <div class="row" style="margin-bottom: 1rem;">
-    <h2 style="margin: 0;">Programator SerialUPDI (Web Serial) <span id="appVersionBadge" class="version-tag">v0.0.1</span></h2>
+    <h2 style="margin: 0;">Programator webUPDI<span id="appVersionBadge" class="version-tag">v0.0.1</span></h2>
     <span id="statusBadge" class="status-badge">Rozłączony</span>
   </div>
 
@@ -167,7 +167,7 @@
 
   <!-- Podpowiedź połączenia sprzętowego -->
   <div id="wiringHelp">
-    <strong>🔌 Schemat podłączenia SerialUPDI (USB–UART)</strong>
+    <strong>🔌 Schemat podłączenia webUPDI (USB–UART)</strong>
     <p>
       <code>TX</code> → rezystor <code>1 kΩ – 4.7 kΩ</code> → <code>RX</code> &nbsp;|&nbsp;
       <code>RX</code> → pin <code>UPDI</code> układu &nbsp;|&nbsp;
@@ -739,11 +739,11 @@ function downloadHexFile(hexContent, prefix) {
 window.addEventListener('DOMContentLoaded', () => {
   if (!initVersionManager()) return;
 
-  log(`Programator SerialUPDI v${APP_VERSION} gotowy. Kliknij „1. Połącz z portem COM”...`);
+  log(`Programator webUPDI v ${APP_VERSION} gotowy. Kliknij „1. Połącz z portem COM”...`);
 
   if (!('serial' in navigator)) {
     browserWarningText.innerHTML =
-      `Ta przeglądarka nie udostępnia interfejsu <b>Web Serial</b> wymaganego do komunikacji z konwerterem <b>USB–UART (SerialUPDI)</b>. ` +
+      `Ta przeglądarka nie udostępnia interfejsu <b>Web Serial</b> wymaganego do komunikacji z konwerterem <b>USB–UART (webUPDI)</b>. ` +
       `Otwórz stronę w <b>Chrome, Edge, Brave, Opera lub nowym Firefoxie</b> (przez <code>https://</code> lub <code>http://localhost</code>).`;
     browserWarning.style.display = 'block';
     btnConnect.disabled = true;
